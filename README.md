@@ -1,87 +1,52 @@
-# Azure High Availability: Deploying VMs in an Availability Set
+# Deploying Virtual Machines in an Azure Availability Set
 
-This project demonstrates how to configure high availability for compute workloads in Microsoft Azure by deploying multiple Linux Virtual Machines into a dedicated Availability Set. Distributing VMs across separate Fault Domains and Update Domains ensures workloads remain resilient against unplanned hardware faults and planned maintenance cycles.
+## Objective
 
----
+Configure high availability for Azure compute workloads by deploying two Linux virtual machines into an availability set, distributing them across separate fault domains and update domains.
 
-## Architecture Overview
+## Resources Created
 
-```mermaid
-flowchart TD
-    subgraph Internet ["🌐 Internet"]
-        User["Client Traffic"]
-    end
+- Availability set `vmset` with 2 fault domains, 5 update domains, aligned SKU
+- Virtual machines `VM1` and `VM2`, Standard B2s, Ubuntu 24.04, Central US
+- Virtual network `VM1-vnet`, `10.0.0.0/16`, subnet `default`, `10.0.0.0/24`
+- Network interfaces `vm1525` (`10.0.0.4`) and `vm2649` (`10.0.0.5`)
+- Public IP addresses `VM1-ip` and `VM2-ip`
+- Network security groups `VM1-nsg` and `VM2-nsg`, inbound SSH port 22
+- ARM template `template.json` at the repository root
 
-    subgraph Azure ["Azure Cloud (Central US)"]
-        subgraph VNet ["Virtual Network: VM1-vnet (10.0.0.0/16)"]
-            subgraph Subnet ["Subnet: default (10.0.0.0/24)"]
-                subgraph AvSet ["Availability Set: vmset"]
-                    subgraph Node1 ["Fault Domain: 0 | Update Domain: 0"]
-                        VM1["VM1 (Linux Ubuntu 24.04)<br/>Private IP: 10.0.0.4<br/>NIC: vm1525"]
-                    end
-                    subgraph Node2 ["Fault Domain: 1 | Update Domain: 1"]
-                        VM2["VM2 (Linux Ubuntu 24.04)<br/>Private IP: 10.0.0.5<br/>NIC: vm2649"]
-                    end
-                end
-            end
-        end
+## Implementation
 
-        IP1["VM1-ip (52.242.197.177)"]
-        IP2["VM2-ip (20.9.17.183)"]
-        NSG1["VM1-nsg (Port 22 / SSH)"]
-        NSG2["VM2-nsg (Port 22 / SSH)"]
-    end
+### 1. Deploy the availability set and virtual machines
 
-    User --> IP1
-    User --> IP2
-    IP1 --> NSG1 --> VM1
-    IP2 --> NSG2 --> VM2
-```
+Created availability set `vmset` and deployed `VM1` and `VM2` into it. `VM1` was placed in fault domain 0 and update domain 0, and `VM2` in fault domain 1 and update domain 1.
 
-## Deployed Resources
+![Availability set](images/02-availability-set.png)
 
-| Resource Name | Type | Key Configuration | Purpose / Notes |
-| :--- | :--- | :--- | :--- |
-| **vmset** | `Microsoft.Compute/availabilitySets` | 2 Fault Domains, 5 Update Domains, Aligned | Logical grouping to isolate hardware failures |
-| **VM1** | `Microsoft.Compute/virtualMachines` | Standard B2s (2 vCPU, 4 GiB), Ubuntu 24.04 | Workload Node 1 (FD: 0, UD: 0) |
-| **VM2** | `Microsoft.Compute/virtualMachines` | Standard B2s (2 vCPU, 4 GiB), Ubuntu 24.04 | Workload Node 2 (FD: 1, UD: 1) |
-| **VM1-vnet** | `Microsoft.Network/virtualNetworks` | CIDR `10.0.0.0/16`, Subnet `10.0.0.0/24` | Core Virtual Network |
-| **vm1525** | `Microsoft.Network/networkInterfaces` | Dynamic Private IP `10.0.0.4` | Primary NIC for VM1 |
-| **vm2649** | `Microsoft.Network/networkInterfaces` | Dynamic Private IP `10.0.0.5` | Primary NIC for VM2 |
-| **VM1-ip** | `Microsoft.Network/publicIPAddresses` | Standard SKU, Static IPv4 (`52.242.197.177`) | Management Ingress for VM1 |
-| **VM2-ip** | `Microsoft.Network/publicIPAddresses` | Standard SKU, Static IPv4 (`20.9.17.183`) | Management Ingress for VM2 |
-| **VM1-nsg** / **VM2-nsg** | `Microsoft.Network/networkSecurityGroups` | Inbound Port 22 (TCP Allow, Priority 300) | Restricts inbound traffic to SSH only |
+### 2. Verify VM1
 
----
+Confirmed `VM1` was Running in Central US with private IP address `10.0.0.4` on network interface `vm1525`.
 
-## Lab Implementation & Verification
+![VM1 overview](images/03-vm1-overview.png)
 
-### 1. Resource Group Inventory
-All underlying compute, network interfaces, virtual network, and security groups were provisioned inside the target region:
+### 3. Verify VM2
 
-![Resource Group Overview](resources.png)
+Confirmed `VM2` was Running in Central US with private IP address `10.0.0.5` on network interface `vm2649`.
 
-### 2. Availability Set Distribution
-The availability set (`vmset`) ensures separation across independent physical racks (Fault Domains) and scheduled host updates (Update Domains):
-* **VM1**: Fault Domain `0`, Update Domain `0`
-* **VM2**: Fault Domain `1`, Update Domain `1`
+![VM2 overview](images/04-vm2-overview.png)
 
-![Availability Set Configuration](availability-set.png)
+### 4. Review the deployed resources
 
-### 3. Virtual Machine Provisioning
+Reviewed the resource group to confirm the virtual machines, availability set, virtual network, network interfaces, public IP addresses, disks, and network security groups were created in Central US.
 
-#### VM1 Configuration
-* **Status:** Running
-* **Private IP:** `10.0.0.4`
-* **Public IP:** `52.242.197.177`
-* **Network Interface:** `vm1525`
+![Resource group resources](images/01-resource-group-resources.png)
 
-![VM1 Overview](vm1.png)
+## Validation
 
-#### VM2 Configuration
-* **Status:** Running
-* **Private IP:** `10.0.0.5`
-* **Public IP:** `20.9.17.183`
-* **Network Interface:** `vm2649`
+The availability set overview shows both virtual machines Running, separated across fault domains 0 and 1 and update domains 0 and 1, confirming the high availability placement.
 
-![VM2 Overview](vm2.png)
+## Key Learnings
+
+- Azure availability sets, fault domains, and update domains
+- Deploying Linux virtual machines for high availability
+- Virtual network, subnet, and network interface configuration
+- Network security group rules for SSH access
